@@ -1,0 +1,38 @@
+[
+  {
+    "id": "nebius/demo/economy",
+    "context_tokens": 32768,
+    "max_output_tokens": 8192,
+    "tools": true,
+    "image": false,
+    "prices": {
+      "input_usd_per_million": 0.1,
+      "output_usd_per_million": 0.3
+    },
+    "price_source": "synthetic example pricing"
+  },
+  {
+    "id": "nebius/demo/balanced",
+    "context_tokens": 131072,
+    "max_output_tokens": 8192,
+    "tools": true,
+    "image": false,
+    "prices": {
+      "input_usd_per_million": 0.3,
+      "output_usd_per_million": 1.25
+    },
+    "price_source": "synthetic example pricing"
+  },
+  {
+    "id": "nebius/demo/advanced",
+    "context_tokens": 262144,
+    "max_output_tokens": 8192,
+    "tools": true,
+    "image": true,
+    "prices": {
+      "input_usd_per_million": 1.2,
+      "output_usd_per_million": 3.5
+    },
+    "price_source": "synthetic example pricing"
+  }
+]

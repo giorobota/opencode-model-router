@@ -1,0 +1,254 @@
+[
+  {
+    "case": "docs-add",
+    "model": "nebius/demo/economy",
+    "passed": true,
+    "latency_ms": 450,
+    "reported_cost_usd": 0.001
+  },
+  {
+    "case": "docs-add",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 900,
+    "reported_cost_usd": 0.004
+  },
+  {
+    "case": "docs-add",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1350,
+    "reported_cost_usd": 0.009
+  },
+  {
+    "case": "docs-multiply",
+    "model": "nebius/demo/economy",
+    "passed": true,
+    "latency_ms": 480,
+    "reported_cost_usd": 0.001
+  },
+  {
+    "case": "docs-multiply",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 930,
+    "reported_cost_usd": 0.004
+  },
+  {
+    "case": "docs-multiply",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1380,
+    "reported_cost_usd": 0.009
+  },
+  {
+    "case": "docs-package",
+    "model": "nebius/demo/economy",
+    "passed": true,
+    "latency_ms": 510,
+    "reported_cost_usd": 0.001
+  },
+  {
+    "case": "docs-package",
+    "model": "nebius/demo/balanced",
+    "passed": false,
+    "latency_ms": 960,
+    "reported_cost_usd": 0.004
+  },
+  {
+    "case": "docs-package",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1410,
+    "reported_cost_usd": 0.009
+  },
+  {
+    "case": "docs-holdout",
+    "model": "nebius/demo/economy",
+    "passed": true,
+    "latency_ms": 540,
+    "reported_cost_usd": 0.001
+  },
+  {
+    "case": "docs-holdout",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 990,
+    "reported_cost_usd": 0.004
+  },
+  {
+    "case": "docs-holdout",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1440,
+    "reported_cost_usd": 0.009
+  },
+  {
+    "case": "code-subtract",
+    "model": "nebius/demo/economy",
+    "passed": true,
+    "latency_ms": 450,
+    "reported_cost_usd": 0.002
+  },
+  {
+    "case": "code-subtract",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 900,
+    "reported_cost_usd": 0.008
+  },
+  {
+    "case": "code-subtract",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1350,
+    "reported_cost_usd": 0.018
+  },
+  {
+    "case": "code-square",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 480,
+    "reported_cost_usd": 0.002
+  },
+  {
+    "case": "code-square",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 930,
+    "reported_cost_usd": 0.008
+  },
+  {
+    "case": "code-square",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1380,
+    "reported_cost_usd": 0.018
+  },
+  {
+    "case": "code-absolute",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 510,
+    "reported_cost_usd": 0.002
+  },
+  {
+    "case": "code-absolute",
+    "model": "nebius/demo/balanced",
+    "passed": false,
+    "latency_ms": 960,
+    "reported_cost_usd": 0.008
+  },
+  {
+    "case": "code-absolute",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1410,
+    "reported_cost_usd": 0.018
+  },
+  {
+    "case": "code-holdout",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 540,
+    "reported_cost_usd": 0.002
+  },
+  {
+    "case": "code-holdout",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 990,
+    "reported_cost_usd": 0.008
+  },
+  {
+    "case": "code-holdout",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1440,
+    "reported_cost_usd": 0.018
+  },
+  {
+    "case": "refactor-add",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 450,
+    "reported_cost_usd": 0.003
+  },
+  {
+    "case": "refactor-add",
+    "model": "nebius/demo/balanced",
+    "passed": true,
+    "latency_ms": 900,
+    "reported_cost_usd": 0.012
+  },
+  {
+    "case": "refactor-add",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1350,
+    "reported_cost_usd": 0.027
+  },
+  {
+    "case": "refactor-multiply",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 480,
+    "reported_cost_usd": 0.003
+  },
+  {
+    "case": "refactor-multiply",
+    "model": "nebius/demo/balanced",
+    "passed": false,
+    "latency_ms": 930,
+    "reported_cost_usd": 0.012
+  },
+  {
+    "case": "refactor-multiply",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1380,
+    "reported_cost_usd": 0.027
+  },
+  {
+    "case": "refactor-arguments",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 510,
+    "reported_cost_usd": 0.003
+  },
+  {
+    "case": "refactor-arguments",
+    "model": "nebius/demo/balanced",
+    "passed": false,
+    "latency_ms": 960,
+    "reported_cost_usd": 0.012
+  },
+  {
+    "case": "refactor-arguments",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1410,
+    "reported_cost_usd": 0.027
+  },
+  {
+    "case": "refactor-holdout",
+    "model": "nebius/demo/economy",
+    "passed": false,
+    "latency_ms": 540,
+    "reported_cost_usd": 0.003
+  },
+  {
+    "case": "refactor-holdout",
+    "model": "nebius/demo/balanced",
+    "passed": false,
+    "latency_ms": 990,
+    "reported_cost_usd": 0.012
+  },
+  {
+    "case": "refactor-holdout",
+    "model": "nebius/demo/advanced",
+    "passed": true,
+    "latency_ms": 1440,
+    "reported_cost_usd": 0.027
+  }
+]

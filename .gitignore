@@ -1,0 +1,6 @@
+/bin/
+/results/
+/.opencode-router/
+/.env
+/.env.*
+*.log

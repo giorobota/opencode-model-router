@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "id": "docs-add",
+      "category": "docs",
+      "split": "train",
+      "prompt": "Return exactly the result of Add(2, 3) as one integer.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "equals": "5"
+        }
+      ]
+    },
+    {
+      "id": "docs-multiply",
+      "category": "docs",
+      "split": "train",
+      "prompt": "Return exactly the result of Multiply(2, 3) as one integer.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "equals": "6"
+        }
+      ]
+    },
+    {
+      "id": "docs-package",
+      "category": "docs",
+      "split": "train",
+      "prompt": "Read math.go and return exactly its Go package name.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "equals": "fixture"
+        }
+      ]
+    },
+    {
+      "id": "docs-holdout",
+      "category": "docs",
+      "split": "holdout",
+      "prompt": "Read README.md and return exactly its first Markdown heading.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "equals": "# Arithmetic fixture"
+        }
+      ]
+    },
+    {
+      "id": "code-subtract",
+      "category": "code",
+      "split": "train",
+      "prompt": "Add a function with the signature func Subtract(a, b int) int to math.go.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Subtract(a, b int) int"
+        }
+      ]
+    },
+    {
+      "id": "code-square",
+      "category": "code",
+      "split": "train",
+      "prompt": "Add a function with the signature func Square(n int) int to math.go.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Square(n int) int"
+        }
+      ]
+    },
+    {
+      "id": "code-absolute",
+      "category": "code",
+      "split": "train",
+      "prompt": "Add a function with the signature func Abs(n int) int to math.go.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Abs(n int) int"
+        }
+      ]
+    },
+    {
+      "id": "code-holdout",
+      "category": "code",
+      "split": "holdout",
+      "prompt": "Add a function with the signature func Cube(n int) int to math.go.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Cube(n int) int"
+        }
+      ]
+    },
+    {
+      "id": "refactor-add",
+      "category": "refactor",
+      "split": "train",
+      "prompt": "Rename Add to Sum in math.go and update its example in README.md.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Sum(a, b int) int"
+        },
+        {
+          "path": "README.md",
+          "contains": "Sum(2, 3)"
+        }
+      ]
+    },
+    {
+      "id": "refactor-multiply",
+      "category": "refactor",
+      "split": "train",
+      "prompt": "Rename Multiply to Product in math.go and update its example in README.md.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Product(a, b int) int"
+        },
+        {
+          "path": "README.md",
+          "contains": "Product(2, 3)"
+        }
+      ]
+    },
+    {
+      "id": "refactor-arguments",
+      "category": "refactor",
+      "split": "train",
+      "prompt": "Rename both Add parameters to left and right in math.go. Add a README sentence about left and right.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func Add(left, right int) int"
+        },
+        {
+          "path": "README.md",
+          "contains": "left and right"
+        }
+      ]
+    },
+    {
+      "id": "refactor-holdout",
+      "category": "refactor",
+      "split": "holdout",
+      "prompt": "Rename Add to AddIntegers in math.go and update its example in README.md.",
+      "workspace": "testdata/fixture",
+      "checks": [
+        {
+          "path": "math.go",
+          "contains": "func AddIntegers(a, b int) int"
+        },
+        {
+          "path": "README.md",
+          "contains": "AddIntegers(2, 3)"
+        }
+      ]
+    }
+  ]
+}
