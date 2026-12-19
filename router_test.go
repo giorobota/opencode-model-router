@@ -78,13 +78,18 @@ func TestCatalogPreservesZeroPricesAndIgnoresDeprecatedModels(t *testing.T) {
 	}
 }
 
-func TestParseInventoryIncludesLastModel(t *testing.T) {
+func TestParseInventorySkipsModelsWithoutOutputAndIncludesLastModel(t *testing.T) {
 	data := []byte(`nebius/test/first
 {
   "api": {"id":"test/first"},
   "limit":{"context":1000,"output":100},
   "capabilities":{"toolcall":true},
   "cost":{"input":0.2,"output":0.4}
+}
+nebius/test/embedding
+{
+  "limit":{"context":1000,"output":0},
+  "cost":{"input":0.1,"output":0}
 }
 nebius/test/last
 {

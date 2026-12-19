@@ -69,7 +69,7 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		}
 	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(stdout, "Usage: opencode-router [command] [flags]\n\nStart without a command in a terminal to open the interactive prompt.\n\nroute    Explain which Nebius model fits a prompt\nrun      Route a prompt and run it in OpenCode\nplan     Suggest smaller tasks, model assignments, and follow-up questions\nstatus   Show pending, ready, in-progress, and completed tasks\ntask     Start, run, or update a tracked task\nanswer   Save a clarification to a tracked plan\nhandoff  Export a Markdown brief for another agent\neval     Benchmark models or compare policies using a replay\n\nUse <command> --help for options.")
+		fmt.Fprintln(stdout, "Usage: opencode-router [command] [flags]\n\nStart without a command in a terminal to open the interactive prompt.\n\nroute    Explain which Nebius model fits a prompt\nrun      Route a prompt and run it in OpenCode\nplan     Suggest smaller tasks and model assignments\nstatus   Show pending, ready, in-progress, and completed tasks\ntask     Start, run, or update a tracked task\nanswer   Save a clarification to a tracked plan\nhandoff  Export a Markdown brief for another agent\nsite     Design and publish websites with local Open Design\nserve    Start the local OptimusAI companion bridge\neval     Benchmark models or compare policies using a replay\n\nUse <command> --help for options.")
 		return nil
 	}
 	switch args[0] {
@@ -83,6 +83,10 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return answerCommand(ctx, args[1:], stdout, stderr)
 	case "handoff":
 		return handoffCommand(args[1:], stdout, stderr)
+	case "site":
+		return siteCommand(ctx, args[1:], stdin, stdout, stderr)
+	case "serve":
+		return serveCommand(ctx, args[1:], stdin, stdout, stderr)
 	case "eval":
 		return evalCommand(ctx, args[1:], stdout, stderr)
 	default:
@@ -149,18 +153,33 @@ func routeCommand(ctx context.Context, command string, args []string, stdin io.R
 	promptPath := flags.String("prompt-file", "", "read the prompt from a file or - for stdin")
 	timeout := flags.Duration("timeout", 10*time.Minute, "command timeout")
 	asJSON := flags.Bool("json", false, "emit JSON (OpenCode events on stdout for run)")
-	dryRun := flags.Bool("dry-run", command != "run", "select a model without running it")
+	dryRun := flags.Bool("dry-run", command == "route", "select models without invoking them")
 	flags.Var(&files, "file", "attachment path relative to --dir, repeatable")
 	var trackerPath string
+	var executionName string
+	var roleChoices roleModels
+	var followUps, aiReview, showSteps bool
 	if command == "plan" {
 		flags.StringVar(&trackerPath, "track", "", "save a local task tracker to this path")
+		flags.BoolVar(&followUps, "questions", false, "suggest optional follow-up questions")
+		flags.BoolVar(&aiReview, "review", false, "review the prompt with a connected OpenCode model before planning")
 		flags.Var(&answers, "answer", "supply a clarification as ID=VALUE, repeatable")
+		flags.BoolVar(&showSteps, "show-steps", false, "show steps needed and cost without building")
+		flags.BoolVar(&task.Implementation, "implementation", false, "plan an implementation and require observable changes when it runs")
+		flags.StringVar(&executionName, "execution-preference", "", "task routing preference: economy, balanced, or performance")
+		flags.StringVar(&roleChoices.Planning, "planning-model", "", "planning model ID, codex, or claude (empty uses Auto)")
+		flags.StringVar(&roleChoices.Execution, "execution-model", "", "execution model ID, codex, or claude (empty uses Auto)")
+		flags.StringVar(&roleChoices.Verification, "verification-model", "", "verification model ID, codex, or claude (empty uses Auto)")
 	}
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if err := validatePolicy(rules); err != nil {
 		return err
+	}
+	execution := executionPreference(executionName)
+	if execution != "" && !execution.valid() {
+		return errors.New("execution preference must be economy, balanced, or performance")
 	}
 	if *timeout <= 0 || *history < -1 || *history > 20_000_000 || *contextTokens < 0 || *contextTokens > 20_000_000 || task.Output < 1 || task.Output > 1_000_000 || task.Steps < 0 || task.Steps > 100 {
 		return errors.New("invalid timeout or token estimate (steps must be between 0 and 100)")
@@ -169,7 +188,11 @@ func routeCommand(ctx context.Context, command string, args []string, stdin io.R
 	if err != nil {
 		return err
 	}
-	if task.Category == "" {
+	autoCategory := task.Category == ""
+	if task.Implementation {
+		task.Category = "code"
+		autoCategory = false
+	} else if autoCategory {
 		task.Category = classify(prompt)
 	}
 	if !validCategory(task.Category) {
@@ -208,8 +231,8 @@ func routeCommand(ctx context.Context, command string, args []string, stdin io.R
 		return err
 	}
 	var questions []planQuestion
-	if command == "plan" {
-		questions, err = suggestQuestions(prompt, task.Category, len(project.Targets) > 0 || len(projectFlags.Targets) > 0, answers)
+	if followUps || len(answers) > 0 {
+		questions, err = suggestQuestions(prompt, task.Category, len(project.Targets) > 0 || len(projectFlags.Targets) > 0, followUps, answers)
 		if err != nil {
 			return err
 		}
@@ -244,17 +267,63 @@ func routeCommand(ctx context.Context, command string, args []string, stdin io.R
 		return err
 	}
 	if command == "plan" {
-		plan := buildPlan(prompt, project, models, card, task, rules, stepsOverride, projectFlags.Show || trackerPath != "", questions...)
+		if err := roleChoices.validateInventory(models); err != nil {
+			return err
+		}
+		show := projectFlags.Show || trackerPath != ""
+		var routing *routingReviewInput
+		if execution != "" {
+			rules.Name = "economy"
+			routing = routingReviewFor(buildPlan(prompt, project, models, card, task, rules, stepsOverride, false, questions...), execution)
+		}
+		var review *promptReview
+		if (aiReview || routing != nil || roleChoices.Planning != "") && !*dryRun {
+			review, err = reviewPrompt(ctx, options, models, rules, prompt, questions, followUps, routing, roleChoices.Planning, diagnostics)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if err != nil {
+				if roleChoices.Planning != "" {
+					return fmt.Errorf("%w: %s could not review the brief: %v", errRoleModel, roleChoices.Planning, err)
+				}
+				fmt.Fprintf(diagnostics, "%s %v; using local planning.\n", consoleStyle(diagnostics, "1;33", "[REVIEW UNAVAILABLE]"), err)
+			} else {
+				if autoCategory {
+					task.Category = review.Category
+				}
+				questions = reviewedQuestions(review, questions, followUps)
+			}
+		}
+		plan := buildPlan(prompt, project, models, card, task, rules, stepsOverride, show, questions...)
+		if routing != nil {
+			var assignments map[string]string
+			if review != nil {
+				assignments = routing.eligibleAssignments(review.Assignments)
+			}
+			applyExecutionPreference(&plan, routingReviewFor(plan, execution), assignments)
+		}
+		if err := roleChoices.apply(&plan); err != nil {
+			return err
+		}
+		if err := assignIndependentVerifier(&plan, roleChoices.Verification != ""); err != nil {
+			return err
+		}
+		plan.Review = review
 		if trackerPath != "" {
 			if err := createTracker(ctx, trackerPath, options.Directory, files, plan); err != nil {
 				return err
 			}
-			fmt.Fprintf(diagnostics, "Saved tracker to %s\n", trackerPath)
 			if !projectFlags.Show {
 				for i := range plan.Steps {
 					plan.Steps[i].Prompt = ""
 				}
 			}
+		}
+		if trackerPath != "" {
+			fmt.Fprintf(diagnostics, "%s Saved tracker to %s\n", consoleStyle(diagnostics, "1;32", "[TRACKER]"), trackerPath)
+		}
+		if showSteps && !*asJSON {
+			return printStepPreview(output, plan)
 		}
 		return printPlan(output, plan, *asJSON)
 	}

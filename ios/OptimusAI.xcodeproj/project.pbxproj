@@ -1,0 +1,184 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        A10000000000000000000001 /* OptimusAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* OptimusAIApp.swift */; };
+        A10000000000000000000002 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* Workspace.swift */; };
+        A10000000000000000000003 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* Bridge.swift */; };
+        A10000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* Assets.xcassets */; };
+        A10000000000000000000005 /* History.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* History.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+        A10000000000000000000011 /* OptimusAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimusAIApp.swift; sourceTree = "<group>"; };
+        A10000000000000000000012 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+        A10000000000000000000013 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
+        A10000000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        A10000000000000000000015 /* OptimusAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OptimusAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        A10000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        A10000000000000000000017 /* History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = History.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+        A10000000000000000000020 = {
+            isa = PBXGroup;
+            children = (A10000000000000000000021 /* OptimusAI */, A10000000000000000000022 /* Products */);
+            sourceTree = "<group>";
+        };
+        A10000000000000000000021 /* OptimusAI */ = {
+            isa = PBXGroup;
+            children = (
+                A10000000000000000000011 /* OptimusAIApp.swift */,
+                A10000000000000000000012 /* Workspace.swift */,
+                A10000000000000000000013 /* Bridge.swift */,
+                A10000000000000000000014 /* Info.plist */,
+                A10000000000000000000016 /* Assets.xcassets */,
+                A10000000000000000000017 /* History.swift */,
+            );
+            path = OptimusAI;
+            sourceTree = "<group>";
+        };
+        A10000000000000000000022 /* Products */ = {
+            isa = PBXGroup;
+            children = (A10000000000000000000015 /* OptimusAI.app */);
+            name = Products;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        A10000000000000000000030 /* OptimusAI */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A10000000000000000000061;
+            buildPhases = (A10000000000000000000040 /* Sources */, A10000000000000000000041 /* Resources */);
+            buildRules = ();
+            dependencies = ();
+            name = OptimusAI;
+            productName = OptimusAI;
+            productReference = A10000000000000000000015 /* OptimusAI.app */;
+            productType = "com.apple.product-type.application";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        A10000000000000000000031 /* Project object */ = {
+            isa = PBXProject;
+            attributes = { LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; };
+            buildConfigurationList = A10000000000000000000060;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base);
+            mainGroup = A10000000000000000000020;
+            productRefGroup = A10000000000000000000022 /* Products */;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A10000000000000000000030 /* OptimusAI */);
+        };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        A10000000000000000000041 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A10000000000000000000004 /* Assets.xcassets in Resources */);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        A10000000000000000000040 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+                A10000000000000000000001 /* OptimusAIApp.swift in Sources */,
+                A10000000000000000000002 /* Workspace.swift in Sources */,
+                A10000000000000000000003 /* Bridge.swift in Sources */,
+                A10000000000000000000005 /* History.swift in Sources */,
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+        A10000000000000000000050 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                ENABLE_TESTABILITY = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_VERSION = 5.0;
+            };
+            name = Debug;
+        };
+        A10000000000000000000051 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_COMPILATION_MODE = wholemodule;
+                SWIFT_VERSION = 5.0;
+            };
+            name = Release;
+        };
+        A10000000000000000000052 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = NO;
+                INFOPLIST_FILE = OptimusAI/Info.plist;
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = local.opencode.optimusai;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        A10000000000000000000053 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = NO;
+                INFOPLIST_FILE = OptimusAI/Info.plist;
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = local.opencode.optimusai;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        A10000000000000000000060 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A10000000000000000000050 /* Debug */, A10000000000000000000051 /* Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A10000000000000000000061 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A10000000000000000000052 /* Debug */, A10000000000000000000053 /* Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+
+    };
+    rootObject = A10000000000000000000031 /* Project object */;
+}

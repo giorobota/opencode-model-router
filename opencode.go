@@ -78,8 +78,8 @@ func parseInventory(output []byte) ([]model, error) {
 				} `json:"cache"`
 			} `json:"cost"`
 			Limit struct {
-				Context int `json:"context"`
-				Output  int `json:"output"`
+				Context int  `json:"context"`
+				Output  *int `json:"output"`
 			} `json:"limit"`
 			Capabilities struct {
 				Tools bool `json:"toolcall"`
@@ -94,8 +94,15 @@ func parseInventory(output []byte) ([]model, error) {
 		if meta.Status == "deprecated" || meta.Limit.Context <= 0 {
 			return nil
 		}
+		maxOutput := 0
+		if meta.Limit.Output != nil {
+			maxOutput = *meta.Limit.Output
+			if maxOutput <= 0 {
+				return nil
+			}
+		}
 		models = append(models, model{
-			ID: id, APIID: meta.API.ID, Context: meta.Limit.Context, MaxOutput: meta.Limit.Output,
+			ID: id, APIID: meta.API.ID, Context: meta.Limit.Context, MaxOutput: maxOutput,
 			Tools: meta.Capabilities.Tools, Image: meta.Capabilities.Input.Image,
 			Prices: prices{Input: meta.Cost.Input, Output: meta.Cost.Output, Cached: meta.Cost.Cache.Read},
 			Source: "OpenCode metadata",
@@ -145,9 +152,32 @@ type usage struct {
 }
 
 type eventReader struct {
-	Text  strings.Builder
-	Usage usage
-	Error bool
+	Text                  strings.Builder
+	Usage                 usage
+	Error                 bool
+	Diagnostics           io.Writer
+	Problems              []string
+	failedTools           map[string]bool
+	consecutiveToolErrors int
+	checkPassed           bool
+}
+
+func (reader *eventReader) reportProblem(source, message string) {
+	message = strings.Join(strings.Fields(message), " ")
+	if message == "" {
+		message = "No details reported"
+	}
+	if len(message) > 1000 {
+		message = strings.ToValidUTF8(message[:1000], "") + "…"
+	}
+	line := source + ": " + message
+	if len(reader.Problems) == 6 {
+		reader.Problems = reader.Problems[1:]
+	}
+	reader.Problems = append(reader.Problems, line)
+	if reader.Diagnostics != nil {
+		fmt.Fprintf(reader.Diagnostics, "[ERROR] %s\n", line)
+	}
 }
 
 func (reader *eventReader) read(input io.Reader, output io.Writer) error {
@@ -157,9 +187,19 @@ func (reader *eventReader) read(input io.Reader, output io.Writer) error {
 	pricedSteps := 0
 	for lines.Scan() {
 		var event struct {
-			Type string `json:"type"`
-			Part struct {
-				Text   string   `json:"text"`
+			Type  string          `json:"type"`
+			Error json.RawMessage `json:"error"`
+			Part  struct {
+				Text  string `json:"text"`
+				Tool  string `json:"tool"`
+				State struct {
+					Status   string `json:"status"`
+					Error    string `json:"error"`
+					Output   string `json:"output"`
+					Metadata struct {
+						Exit *int `json:"exit"`
+					} `json:"metadata"`
+				} `json:"state"`
 				Cost   *float64 `json:"cost"`
 				Tokens struct {
 					Input  int64 `json:"input"`
@@ -193,6 +233,42 @@ func (reader *eventReader) read(input io.Reader, output io.Writer) error {
 			}
 		case "error":
 			reader.Error = true
+			var failure struct {
+				Message string `json:"message"`
+				Data    struct {
+					Message string `json:"message"`
+				} `json:"data"`
+			}
+			var message string
+			if json.Unmarshal(event.Error, &message) != nil {
+				_ = json.Unmarshal(event.Error, &failure)
+				message = failure.Data.Message
+				if message == "" {
+					message = failure.Message
+				}
+			}
+			reader.reportProblem("OpenCode run", message)
+		case "tool_use", "tool":
+			part := event.Part
+			if part.Tool == "bash" {
+				exit := part.State.Metadata.Exit
+				reader.checkPassed = part.State.Status == "completed" && exit != nil && *exit == 0
+			}
+			if part.State.Status == "error" {
+				reader.reportProblem(part.Tool+" tool", part.State.Error)
+				if reader.failedTools != nil {
+					reader.failedTools[part.Tool] = true
+					reader.consecutiveToolErrors++
+					if reader.consecutiveToolErrors >= 3 {
+						return errors.New("OpenCode stopped after three consecutive tool errors")
+					}
+				}
+			} else if exit := part.State.Metadata.Exit; exit != nil && *exit != 0 {
+				reader.reportProblem(fmt.Sprintf("%s exited with %d", part.Tool, *exit), part.State.Output)
+			} else if part.State.Status == "completed" {
+				delete(reader.failedTools, part.Tool)
+				reader.consecutiveToolErrors = 0
+			}
 		}
 	}
 	if pricedSteps > 0 && pricedSteps == reader.Usage.Steps {
@@ -237,6 +313,9 @@ func streamTrackedRun(cmd *exec.Cmd, cancel context.CancelFunc, reader *eventRea
 	waitErr := cmd.Wait()
 	if reader.Error {
 		return errors.New("OpenCode emitted an error event")
+	}
+	if readErr == nil && len(reader.failedTools) > 0 {
+		return errors.Join(waitErr, errors.New("OpenCode finished with unresolved tool errors"))
 	}
 	return errors.Join(readErr, waitErr)
 }

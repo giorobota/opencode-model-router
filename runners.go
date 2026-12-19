@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -15,18 +17,21 @@ type runnerSelection struct {
 }
 
 type runnerRequest struct {
-	Directory string
-	Prompt    string
-	Model     string
-	Files     []string
-	ReadOnly  bool
-	JSON      bool
-	OpenCode  string
+	Directory               string
+	Prompt                  string
+	Model                   string
+	Files                   []string
+	ReadOnly                bool
+	Implementation          bool
+	JSON                    bool
+	OpenCode                string
+	IndependentVerification bool
 }
 
 type runnerCommand struct {
-	Command        *exec.Cmd
-	OpenCodeEvents bool
+	Command                 *exec.Cmd
+	OpenCodeEvents          bool
+	IndependentVerification bool
 }
 
 type runnerAdapter func(context.Context, runnerRequest) (runnerCommand, error)
@@ -58,12 +63,20 @@ func prepareOpenCode(ctx context.Context, request runnerRequest) (runnerCommand,
 		return runnerCommand{}, fmt.Errorf("task needs a model from the OpenCode plan; use a connected provider or an explicit native runner")
 	}
 	args := []string{"--format", "json"}
+	if request.Implementation && !request.ReadOnly {
+		args = append(args, "--agent", "build")
+	}
 	for _, file := range request.Files {
 		args = append(args, "--file", file)
 	}
+	cmd := runCommand(ctx, request.OpenCode, request.Directory, request.Model, request.Prompt, args...)
+	if request.IndependentVerification {
+		cmd.Env = append(cmd.Environ(), `OPENCODE_PERMISSION={"*":"deny","read":"allow","list":"allow","glob":"allow","grep":"allow","bash":"allow","external_directory":"deny","edit":"deny"}`)
+	}
 	return runnerCommand{
-		Command:        runCommand(ctx, request.OpenCode, request.Directory, request.Model, request.Prompt, args...),
-		OpenCodeEvents: true,
+		Command:                 cmd,
+		OpenCodeEvents:          true,
+		IndependentVerification: request.IndependentVerification,
 	}, nil
 }
 
@@ -76,7 +89,7 @@ func prepareCodex(ctx context.Context, request runnerRequest) (runnerCommand, er
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	if request.JSON {
+	if request.JSON || request.IndependentVerification {
 		args = append(args, "--json")
 	}
 	args = append(args, "-")
@@ -85,13 +98,15 @@ func prepareCodex(ctx context.Context, request runnerRequest) (runnerCommand, er
 
 func prepareClaude(ctx context.Context, request runnerRequest) (runnerCommand, error) {
 	args := []string{"--print"}
-	if request.ReadOnly {
+	if request.IndependentVerification {
+		args = append(args, "--tools", "Read,Grep,Glob,Bash", "--allowedTools", "Read,Grep,Glob,Bash")
+	} else if request.ReadOnly {
 		args = append(args, "--permission-mode", "plan")
 	}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	if request.JSON {
+	if request.JSON || request.IndependentVerification {
 		args = append(args, "--output-format", "stream-json", "--verbose")
 	}
 	return prepareNative(ctx, "claude", request, args)
@@ -109,15 +124,44 @@ func prepareNative(ctx context.Context, executable string, request runnerRequest
 	cmd.Dir = request.Directory
 	cmd.Stdin = strings.NewReader(request.Prompt)
 	cmd.WaitDelay = 3 * time.Second
-	return runnerCommand{Command: cmd}, nil
+	return runnerCommand{Command: cmd, IndependentVerification: request.IndependentVerification}, nil
 }
 
-func (run runnerCommand) execute(cancel context.CancelFunc, output, diagnostics io.Writer, raw bool) error {
-	run.Command.Stderr = diagnostics
+func (run runnerCommand) execute(cancel context.CancelFunc, output, diagnostics io.Writer, raw bool) ([]string, string, error) {
 	if run.OpenCodeEvents {
-		reader := eventReader{}
-		return streamTrackedRun(run.Command, cancel, &reader, output, raw)
+		var lock sync.Mutex
+		stderr := lockedRunnerWriter{&lock, diagnostics}
+		stdout := lockedRunnerWriter{&lock, output}
+		run.Command.Stderr = stderr
+		reader := eventReader{Diagnostics: stderr, failedTools: make(map[string]bool)}
+		err := streamTrackedRun(run.Command, cancel, &reader, stdout, raw)
+		var evidence string
+		if run.IndependentVerification {
+			text := reader.Text.String()
+			if err == nil || strings.HasPrefix(lastVerificationLine(text), "OPTIMUS_VERDICT: FAIL") {
+				var verdictErr error
+				evidence, verdictErr = verificationResult(text, reader.checkPassed)
+				err = errors.Join(err, verdictErr)
+			}
+		}
+		return reader.Problems, evidence, err
+	}
+	run.Command.Stderr = diagnostics
+	if run.IndependentVerification {
+		evidence, err := run.verifyNative(cancel, output, raw)
+		return nil, evidence, err
 	}
 	run.Command.Stdout = output
-	return run.Command.Run()
+	return nil, "", run.Command.Run()
+}
+
+type lockedRunnerWriter struct {
+	mu  *sync.Mutex
+	out io.Writer
+}
+
+func (writer lockedRunnerWriter) Write(p []byte) (int, error) {
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
+	return writer.out.Write(p)
 }

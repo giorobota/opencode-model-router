@@ -18,6 +18,7 @@ type planStep struct {
 	Task          string   `json:"task"`
 	Deliver       string   `json:"deliverable"`
 	ReadOnly      bool     `json:"read_only"`
+	ExpectChanges bool     `json:"expect_changes,omitempty"`
 	Category      string   `json:"category"`
 	Route         decision `json:"route"`
 	Error         string   `json:"error,omitempty"`
@@ -26,6 +27,7 @@ type planStep struct {
 
 type taskPlan struct {
 	Objective string         `json:"-"`
+	Review    *promptReview  `json:"review,omitempty"`
 	Questions []planQuestion `json:"questions,omitempty"`
 	Project   *projectInfo   `json:"project,omitempty"`
 	Steps     []planStep     `json:"steps"`
@@ -76,16 +78,33 @@ func splitTasks(prompt, category string) []planStep {
 		}
 		steps = append(steps, planStep{
 			ID: id, Wave: wave, DependsOn: dependencies, Task: item, Category: stepCategory,
-			Deliver: "A focused change, its affected files, and any assumptions the next step needs.",
+			Deliver:       "A focused change, its affected files, and any assumptions the next step needs.",
+			ExpectChanges: requestsEdits(prompt) && stepCategory != "docs",
 		})
 		dependencies = []string{id}
 		wave++
 	}
 	return append(steps, planStep{
 		ID: "verify", Wave: wave, DependsOn: dependencies, ReadOnly: true, Category: "code",
-		Task:    "Check the integrated changes against the request and applicable ADRs, then run the relevant validation.",
-		Deliver: "Validation results, remaining defects, and the files or commands that reproduce them.",
+		Task:    "Independently verify the delivered implementation against the original request.",
+		Deliver: "A pass or fail verdict with the checks run, observed results, and any missing behavior.",
 	})
+}
+
+func requestsEdits(prompt string) bool {
+	words := strings.Fields(strings.ToLower(prompt))
+	for len(words) > 0 && words[0] == "please" {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return false
+	}
+	switch words[0] {
+	case "add", "build", "change", "create", "fix", "implement", "make", "migrate", "refactor", "remove", "replace", "update":
+		return true
+	default:
+		return false
+	}
 }
 
 func buildPlan(prompt string, project projectContext, models []model, card scorecard, task request, rules policy, stepsOverride int, show bool, questions ...planQuestion) taskPlan {
@@ -96,6 +115,9 @@ func buildPlan(prompt string, project projectContext, models []model, card score
 	}
 	for i := range plan.Steps {
 		step := &plan.Steps[i]
+		if task.Implementation && !step.ReadOnly {
+			step.ExpectChanges = true
+		}
 		var note strings.Builder
 		fmt.Fprintf(&note, "Overall request:\n%s\n\nAssigned step: %s.\nExpected handoff: %s", prompt, step.Task, step.Deliver)
 		if len(step.DependsOn) != 0 {
@@ -103,6 +125,8 @@ func buildPlan(prompt string, project projectContext, models []model, card score
 		}
 		if step.ReadOnly {
 			note.WriteString("\nThis is a read-only step. Report results and keep the working files intact.")
+		} else if step.ExpectChanges {
+			note.WriteString("\nApply the implementation to the project files using the available tools. Resolve edit failures before finishing. Report the files changed and any checks you ran.")
 		}
 		basePrompt := project.prompt(note.String())
 		wrapped := basePrompt + clarifications
@@ -131,34 +155,48 @@ func buildPlan(prompt string, project projectContext, models []model, card score
 
 func printPlan(out io.Writer, plan taskPlan, asJSON bool) error {
 	routed := 0
+	total := 0.0
 	if asJSON {
 		if err := writeJSON(out, plan); err != nil {
 			return err
 		}
+	} else if plan.Review != nil {
+		fmt.Fprintf(out, "\n%s · %s\n  %s\n  Suggested category: %s\n  Assessment: %s\n",
+			consoleStyle(out, "1;36", "Prompt review"), plan.Review.Model, plan.Review.Summary, plan.Review.Category, plan.Review.Assessment)
 	}
+	wave := 0
 	for _, step := range plan.Steps {
 		if step.Route.Model != nil {
 			routed++
+			total += step.Route.Model.USD
 		}
 		if asJSON {
 			continue
 		}
-		fmt.Fprintf(out, "Wave %d · %s\n  %s\n", step.Wave, step.ID, step.Task)
-		if step.Route.Model != nil {
-			fmt.Fprintf(out, "  Model: %s · %s · estimated $%.6f\n", step.Route.Model.Model, step.Route.Policy, step.Route.Model.USD)
-		} else {
-			fmt.Fprintf(out, "  Model unavailable: %s\n", step.Error)
+		if wave != step.Wave {
+			wave = step.Wave
+			fmt.Fprintf(out, "\n%s\n", consoleStyle(out, "1;36", fmt.Sprintf("── Wave %d ──", wave)))
 		}
+		mode := "Work"
+		if step.ReadOnly {
+			mode = "Read-only"
+		}
+		fmt.Fprintf(out, "  %s  [%s]\n    %s\n", consoleStyle(out, "1", step.ID), mode, step.Task)
 		if len(step.DependsOn) != 0 {
-			fmt.Fprintf(out, "  Depends on: %s\n", strings.Join(step.DependsOn, ", "))
+			fmt.Fprintf(out, "    Depends on: %s\n", strings.Join(step.DependsOn, ", "))
 		}
-		fmt.Fprintf(out, "  Handoff: %s\n", step.Deliver)
+		if step.Route.Model != nil {
+			fmt.Fprintf(out, "    Model: %s · %s · estimated $%.6f\n", step.Route.Model.Model, step.Route.Policy, step.Route.Model.USD)
+		} else {
+			fmt.Fprintf(out, "    %s: %s\n", consoleStyle(out, "1;33", "Model unavailable"), step.Error)
+		}
+		fmt.Fprintf(out, "    Handoff: %s\n", step.Deliver)
 		if step.Prompt != "" {
-			fmt.Fprintf(out, "\n%s\n", step.Prompt)
+			fmt.Fprintf(out, "\n    Wrapped prompt\n%s\n", step.Prompt)
 		}
 	}
 	if !asJSON && len(plan.Questions) != 0 {
-		fmt.Fprintln(out, "\nFollow-up questions")
+		fmt.Fprintf(out, "\n%s\n", consoleStyle(out, "1;33", "Clarifications (optional)"))
 		for _, q := range plan.Questions {
 			fmt.Fprintf(out, "  %s: %s\n", q.ID, q.Ask)
 			if q.Answer != "" {
@@ -169,10 +207,32 @@ func printPlan(out io.Writer, plan taskPlan, asJSON bool) error {
 		}
 	}
 	if !asJSON && plan.Project != nil {
-		fmt.Fprintf(out, "Project documents included: %d · deferred: %d\n", len(plan.Project.Included), len(plan.Project.Deferred))
+		fmt.Fprintf(out, "\nProject documents included: %d · deferred: %d\n", len(plan.Project.Included), len(plan.Project.Deferred))
+	}
+	if !asJSON && routed > 0 {
+		fmt.Fprintf(out, "\nTotal estimated cost $%.6f for %d/%d routed steps\n", total, routed, len(plan.Steps))
 	}
 	if routed == 0 {
 		return errors.New("no plan step has an eligible model")
 	}
+	return nil
+}
+
+func printStepPreview(out io.Writer, plan taskPlan) error {
+	fmt.Fprintln(out, "Steps needed")
+	total, routed := 0.0, 0
+	for _, step := range plan.Steps {
+		if model := step.Route.Model; model != nil {
+			total += model.USD
+			routed++
+			fmt.Fprintf(out, "  %s · %s · estimated $%.6f\n    %s\n", step.ID, model.Model, model.USD, step.Task)
+		} else {
+			fmt.Fprintf(out, "  %s · Model unavailable\n    %s\n", step.ID, step.Task)
+		}
+	}
+	if routed == 0 {
+		return errors.New("no plan step has an eligible model")
+	}
+	fmt.Fprintf(out, "\nTotal estimated cost $%.6f for %d/%d routed steps\n", total, routed, len(plan.Steps))
 	return nil
 }

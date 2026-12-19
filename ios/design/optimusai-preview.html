@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#101210">
+<title>OptimusAI — Local task router</title>
+<style>
+  :root {
+    --bg: #101210;
+    --surface: #191c18;
+    --fg: #f3f4ee;
+    --muted: #a3a99d;
+    --border: #343931;
+    --accent: #c8fb62;
+    --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.45 var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { font-family: var(--font-display); }
+  svg { display: block; flex: none; width: 20px; height: 20px; }
+  .symbols { position: absolute; width: 0; height: 0; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .meta { color: var(--muted); font: 11px/1.4 var(--font-mono); }
+  .phone { max-width: 460px; margin: auto; background: var(--bg); }
+  .system {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 10px 27px 4px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .island { width: 95px; height: 26px; border-radius: 20px; background: black; }
+  .system svg { width: 48px; height: 15px; justify-self: end; }
+  .container { padding-inline: clamp(18px, 5.5vw, 27px); }
+  .topnav { padding-block: 18px 21px; border-bottom: 1px solid var(--border); }
+  .identity { display: flex; align-items: center; gap: 11px; }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .mark svg { width: 25px; height: 25px; }
+  h1 { font-size: 23px; line-height: 1.1; letter-spacing: -.045em; }
+  .subtitle { margin-top: 3px; color: var(--muted); font-size: 12px; }
+  .local { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .local::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  main { padding-block: 23px 18px; }
+  h2 { font-size: 20px; letter-spacing: -.035em; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  .field { margin-top: 10px; overflow: hidden; }
+  .field:focus-within { border-color: var(--muted); }
+  .textarea {
+    display: block;
+    width: 100%;
+    min-height: 91px;
+    padding: 13px 14px 3px;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--fg);
+    font: 16px/1.45 var(--font-body);
+  }
+  .field-footer { padding: 2px 14px 10px; text-align: right; }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 11px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 13px;
+    font: 720 15px var(--font-body);
+    cursor: pointer;
+  }
+  .btn-primary { color: var(--bg); background: var(--accent); }
+  .btn-primary:hover:enabled { background: color-mix(in oklch, var(--accent), var(--fg) 25%); }
+  .btn:active:enabled { transform: translateY(1px); }
+  .btn:disabled { opacity: .66; cursor: default; }
+  .btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+  .btn svg { width: 15px; height: 15px; }
+  .queue { margin-top: 25px; }
+  .progress { display: block; width: 100%; height: 3px; margin-top: 10px; border: 0; border-radius: 6px; overflow: hidden; appearance: none; background: var(--border); }
+  .progress::-webkit-progress-bar { background: var(--border); }
+  .progress::-webkit-progress-value { background: var(--accent); transition: width .25s ease; }
+  .progress::-moz-progress-bar { background: var(--accent); }
+  .wave { margin-top: 14px; overflow: hidden; }
+  .wave-header { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .wave-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .wave-number {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    flex: none;
+  }
+  h3 { font-size: 13px; font-weight: 650; }
+  .tasks { margin: 0; padding: 0 12px; list-style: none; }
+  .log-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+    min-height: 51px;
+    padding-block: 5px;
+  }
+  .log-row + .log-row { border-top: 1px solid var(--border); }
+  .task-icon { display: grid; place-items: center; height: 30px; border-radius: 8px; background: color-mix(in oklch, var(--fg) 6%, transparent); color: var(--muted); }
+  .task-icon svg { width: 15px; height: 15px; }
+  .task-name { font-size: 13px; font-weight: 620; }
+  .task-note { color: var(--muted); font-size: 11px; }
+  .status { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .indicator { width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
+  [data-state="Running"] .status, [data-state="Done"] .status { color: var(--fg); }
+  [data-state="Running"] .indicator { background: currentColor; animation: pulse 1s alternate infinite; }
+  [data-state="Done"] .indicator { width: 7px; height: 4px; margin-top: -2px; border-width: 0 0 1px 1px; border-radius: 0; transform: rotate(-45deg); }
+  @keyframes pulse { to { opacity: .35; } }
+  .home { width: 122px; height: 4px; background: var(--fg); border-radius: 10px; margin: 2px auto 9px; opacity: .78; }
+  @media (min-width: 520px) {
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      padding: 22px;
+      background-color: color-mix(in oklch, var(--bg) 75%, black);
+      background-image: radial-gradient(circle, color-mix(in oklch, var(--border) 65%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .phone {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 43px;
+      box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px var(--border), 0 22px 75px black;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="router" viewBox="0 0 24 24"><path d="M4 12h6m0 0 6-7h4m-10 7 6 7h4M10 12h10"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="20" cy="5" r="1.4" fill="currentColor"/><circle cx="20" cy="12" r="1.4" fill="currentColor"/><circle cx="20" cy="19" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="play" viewBox="0 0 20 20"><path fill="currentColor" d="M5 3.6a1 1 0 0 1 1.5-.86L16.8 9a1.15 1.15 0 0 1 0 2L6.5 17.26A1 1 0 0 1 5 16.4Z"/></symbol>
+  <symbol id="scan" viewBox="0 0 20 20"><path d="M7 3H4v3m9-3h3v3M4 14v3h3m6 0h3v-3M7 8h6m-6 4h6"/></symbol>
+  <symbol id="list" viewBox="0 0 20 20"><path d="M8 5h8M8 10h8m-8 5h8M4 5h.1M4 10h.1M4 15h.1"/></symbol>
+  <symbol id="doc" viewBox="0 0 20 20"><path d="M5 3h7l3 3v11H5zM8 9h4m-4 4h4"/></symbol>
+  <symbol id="check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="m7 10 2 2 4-4"/></symbol>
+</svg>
+<div class="phone">
+  <div class="system" aria-hidden="true">
+    <span>9:41</span><span class="island"></span>
+    <svg viewBox="0 0 48 15" fill="currentColor">
+      <path d="M1 10h2v3H1zm3-2h2v5H4zm3-2h2v7H7zm3-2h2v9h-2z"/>
+      <path d="M16 7q5-5 10 0m-8 2q3-3 6 0m-4 2q1-1 2 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      <rect x="30" y="4" width="15" height="9" rx="2" fill="none" stroke="currentColor"/><rect x="32" y="6" width="11" height="5" rx="1"/><path d="M46 7h1v3h-1z"/>
+    </svg>
+  </div>
+  <header class="topnav container row-between">
+    <div class="identity">
+      <span class="mark"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><use href="#router"/></svg></span>
+      <div><h1>OptimusAI</h1><p class="subtitle">Task router</p></div>
+    </div>
+    <span class="local meta">On-device</span>
+  </header>
+  <main id="content" class="container">
+    <section data-od-id="brief">
+      <form id="composer">
+        <h2><label for="brief">Task brief</label></h2>
+        <div class="field card">
+          <textarea class="textarea" id="brief" required maxlength="600" placeholder="What should the router work on?" aria-describedby="character-count">Turn product interview notes into a summary with themes and next steps.</textarea>
+          <div class="field-footer meta" id="character-count">71 / 600</div>
+        </div>
+        <button type="submit" class="btn btn-primary">
+          <svg aria-hidden="true"><use href="#play"/></svg><span id="run-label">Run all</span>
+        </button>
+      </form>
+    </section>
+    <section class="queue" data-od-id="task-waves" aria-labelledby="queue-title">
+      <div class="row-between">
+        <h2 id="queue-title">Task waves</h2>
+        <output id="run-status" class="meta" aria-live="polite">0 / 4 complete</output>
+      </div>
+      <progress class="progress" id="progress" value="0" max="4" aria-label="Completed tasks"></progress>
+      <div class="wave card">
+        <div class="wave-header row-between">
+          <div class="wave-title"><span class="wave-number meta">01</span><h3>Plan</h3></div>
+          <span class="meta">Parallel</span>
+        </div>
+        <ul class="tasks">
+          <li class="log-row" data-state="Ready">
+            <span class="task-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><use href="#scan"/></svg></span>
+            <div><p class="task-name">Read brief</p><p class="task-note">Extract goals and constraints</p></div>
+            <span class="status meta"><i class="indicator" aria-hidden="true"></i><span>Ready</span></span>
+          </li>
+          <li class="log-row" data-state="Ready">
+            <span class="task-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><use href="#list"/></svg></span>
+            <div><p class="task-name">Map tasks</p><p class="task-note">Set dependencies and order</p></div>
+            <span class="status meta"><i class="indicator" aria-hidden="true"></i><span>Ready</span></span>
+          </li>
+        </ul>
+      </div>
+      <div class="wave card">
+        <div class="wave-header row-between">
+          <div class="wave-title"><span class="wave-number meta">02</span><h3>Deliver</h3></div>
+          <span class="meta">Sequential</span>
+        </div>
+        <ul class="tasks">
+          <li class="log-row" data-state="Waiting">
+            <span class="task-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#doc"/></svg></span>
+            <div><p class="task-name">Draft output</p><p class="task-note">Assemble the deliverable</p></div>
+            <span class="status meta"><i class="indicator" aria-hidden="true"></i><span>Waiting</span></span>
+          </li>
+          <li class="log-row" data-state="Waiting">
+            <span class="task-icon"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#check"/></svg></span>
+            <div><p class="task-name">Review output</p><p class="task-note">Check against the brief</p></div>
+            <span class="status meta"><i class="indicator" aria-hidden="true"></i><span>Waiting</span></span>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <div class="home" aria-hidden="true"></div>
+</div>
+<script>
+  const form = document.querySelector('#composer');
+  const brief = document.querySelector('#brief');
+  const count = document.querySelector('#character-count');
+  const button = form.querySelector('button');
+  const runLabel = document.querySelector('#run-label');
+  const progress = document.querySelector('#progress');
+  const runStatus = document.querySelector('#run-status');
+  const tasks = Array.from(document.querySelectorAll('.log-row'));
+  const initialStates = tasks.map(task => task.dataset.state);
+  let completed = 0;
+
+  function setState(task, state) {
+    task.dataset.state = state;
+    task.querySelector('.status span').textContent = state;
+  }
+
+  function updateProgress() {
+    progress.value = completed;
+    runStatus.textContent = completed + ' / ' + tasks.length + ' complete';
+  }
+
+  function resetQueue() {
+    completed = 0;
+    tasks.forEach((task, index) => setState(task, initialStates[index]));
+    updateProgress();
+  }
+
+  function updateBrief() {
+    count.textContent = brief.value.length + ' / ' + brief.maxLength;
+    brief.setCustomValidity(brief.value.length && !brief.value.trim() ? 'Enter a task brief.' : '');
+  }
+
+  async function simulateTask(task, duration) {
+    setState(task, 'Running');
+    await new Promise(resolve => setTimeout(resolve, duration));
+    setState(task, 'Done');
+    completed += 1;
+    updateProgress();
+  }
+
+  brief.addEventListener('input', () => {
+    updateBrief();
+    if (completed) resetQueue();
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled || !brief.reportValidity()) return;
+    resetQueue();
+    button.disabled = true;
+    brief.readOnly = true;
+    runLabel.textContent = 'Running…';
+
+    await Promise.all([simulateTask(tasks[0], 550), simulateTask(tasks[1], 800)]);
+    await simulateTask(tasks[2], 850);
+    await simulateTask(tasks[3], 550);
+
+    button.disabled = false;
+    brief.readOnly = false;
+    runLabel.textContent = 'Run all';
+  });
+
+  updateBrief();
+</script>
+</body>
+</html>

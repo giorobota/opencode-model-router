@@ -45,13 +45,14 @@ type scorecard struct {
 }
 
 type request struct {
-	History  int    `json:"estimated_history_tokens,omitempty"`
-	Category string `json:"category"`
-	Input    int    `json:"initial_input_tokens"`
-	Output   int    `json:"output_tokens_per_step"`
-	Steps    int    `json:"agent_steps"`
-	Tools    bool   `json:"tools_required"`
-	Image    bool   `json:"image_required"`
+	Implementation bool   `json:"-"`
+	History        int    `json:"estimated_history_tokens,omitempty"`
+	Category       string `json:"category"`
+	Input          int    `json:"initial_input_tokens"`
+	Output         int    `json:"output_tokens_per_step"`
+	Steps          int    `json:"agent_steps"`
+	Tools          bool   `json:"tools_required"`
+	Image          bool   `json:"image_required"`
 }
 
 type policy struct {

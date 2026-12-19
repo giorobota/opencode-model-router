@@ -16,7 +16,7 @@ type planQuestion struct {
 	Answer string `json:"answer,omitempty"`
 }
 
-func suggestQuestions(prompt, category string, hasTargets bool, values []string) ([]planQuestion, error) {
+func suggestQuestions(prompt, category string, hasTargets, followUps bool, values []string) ([]planQuestion, error) {
 	lower := strings.ToLower(prompt)
 	type option struct {
 		suggest bool
@@ -41,7 +41,7 @@ func suggestQuestions(prompt, category string, hasTargets bool, values []string)
 	for _, item := range options {
 		item.Answer = answers[item.ID]
 		delete(answers, item.ID)
-		if item.suggest || item.Answer != "" {
+		if (followUps && item.suggest) || item.Answer != "" {
 			questions = append(questions, item.planQuestion)
 		}
 	}
@@ -58,6 +58,24 @@ func containsAny(value string, needles ...string) bool {
 		}
 	}
 	return false
+}
+
+func reviewedQuestions(review *promptReview, local []planQuestion, followUps bool) []planQuestion {
+	var questions []planQuestion
+	answers := make(map[string]planQuestion)
+	for _, question := range local {
+		if question.Answer != "" {
+			answers[question.ID] = question
+		}
+	}
+	for _, id := range []string{"scope", "success", "compatibility", "metric"} {
+		if answered, ok := answers[id]; ok {
+			questions = append(questions, answered)
+		} else if suggested := review.Questions[id]; followUps && validReviewLine(suggested.Ask) && validReviewLine(suggested.Why) {
+			questions = append(questions, planQuestion{ID: id, Ask: suggested.Ask, Why: suggested.Why})
+		}
+	}
+	return questions
 }
 
 func promptAnswers(questions []planQuestion) string {

@@ -18,13 +18,81 @@ go build -o bin/opencode-router .
 ./bin/opencode-router run --dir /path/to/project --budget 0.05 "Explain the checkout flow"
 ```
 
-`route` and `plan` only select models. `run` invokes `opencode run --model` with your existing OpenCode permissions. Use `run --dry-run` to preview a run or `--json` for structured output. `--prompt-file -` reads a prompt from stdin. OpenCode's project model inventory determines which models can be considered. The router overlays prices from Nebius's public catalog, caches them for 24 hours, and labels where prices came from. Account access is ultimately decided by Nebius when a run starts.
+`route` and `plan` select models locally by default. `plan --review` also requests an AI prompt review. `run` invokes `opencode run --model` with your existing OpenCode permissions. Use `--dry-run` to select models without invoking them or `--json` for structured output. `--prompt-file -` reads a prompt from stdin. OpenCode's project model inventory determines which models can be considered. The router overlays prices from Nebius's public catalog, caches them for 24 hours, and labels where prices came from. Account access is ultimately decided by Nebius when a run starts.
 
 ### Interactive terminal
 
-Run `opencode-router` from any project folder to open the prompt. If the binary is outside your PATH, invoke it by its full path. Type a request to create a tracked plan, then use `/status`, `/run TASK`, or `/answer ID RESPONSE`. A tracked run shows progress in the same terminal. Use `/exit` to leave.
+Run `opencode-router` from any project folder to open the prompt. If the binary is outside your PATH, invoke it by its full path. Type a request to create a tracked plan, then use `/run-all` to run the plan or `/status` and `/run TASK` to run a specific task. A tracked run shows progress in the same terminal. Enter `/help` to see the commands or `/exit` to leave. Set `NO_COLOR=1` for plain labels.
+
+Use `/build Create a runnable task manager with local persistence` to plan, implement, and verify an app in the folder where you started the router. The implementation runs with the saved OpenCode model assignments. The verification task checks the result and reports how to start the app. If a task fails, use `/status` to inspect the build and `/run-all` to resume it.
+
+AI prompt review is on by default in the interactive session. Use `/review off` for local planning or `/review on` to turn it back on. The review sends the request and any supplied clarifications to a connected OpenCode model in a separate run with tool permissions denied. It summarizes the request, flags an ambiguity or a way to verify completion, and recommends a routing category. An explicit `--category` takes precedence. Review can incur provider charges. If review fails, the router explains the fallback and creates the plan locally.
 
 Interactive plans are stored under your user configuration directory and reopened for the current project. If you created a tracker with `plan --track`, open it by entering `/use PATH`.
+
+### Connect OptimusAI to a local workspace
+
+See the [OptimusAI iOS setup](ios/README.md) for the Xcode project and Simulator instructions.
+
+To build the native Mac app with Go and the Apple developer tools, then open it:
+
+~~~sh
+sh macos/build.sh
+open bin/OptimusAI.app
+~~~
+
+Choose **Add Workspace** in the sidebar and pick a project folder. Add more folders and click a workspace to switch. OptimusAI remembers the folders and last selection, and each open workspace has its own plans, draft brief, and output console. Runs continue in the background while you view another workspace. OptimusAI starts the bundled router for each opened folder and uses the OpenCode installation and provider configuration already on your Mac. The iOS project can still connect manually to the loopback bridge from the Simulator.
+
+Open **History** to browse plans and executed tasks for the selected workspace. It includes plans created in OptimusAI, interactive terminal plans, and the terminal's default tracker. Select **Run all** beside a plan to execute its unfinished tasks. Expand a plan and open a subtask's **Model** menu to choose an OpenCode model before running it.
+
+Choose **Economy**, **Balanced**, or **Performance** under **Execution preference** before creating a plan. **Auto** uses the cheapest eligible planner and the [model-routing skill](.agents/skills/optimus-model-routing/SKILL.md) for assignments. Performance prefers DeepSeek V4 Pro for implementation when it is eligible. Expand **Models** to choose separate planning, execution, and verification models. Codex and Claude use their installed, authenticated CLIs. CLI plans support `--planning-model`, `--execution-model`, and `--verification-model`.
+
+The verification step uses a different model from every implementation step. It completes only when the verifier reports a pass with evidence and the runner observes a successful check. **Run all** adds one repair task for the executor when verification fails, passes along the findings, and reruns independent verification. A second failure leaves verification open. Use `task reverify verify` to reopen a finished verification on an existing plan.
+
+The dashboard shows unfinished plans and task steps in compact lists with three rows per page. Use **Steps** to preview a plan or **Run all** to execute it. The **Run plan** panel keeps the latest brief, task waves, models, progress, and recent output visible until the next run.
+
+Use **Create plan** to review and adjust tasks before running them. **Build now** creates an implementation plan and starts it immediately. In Git workspaces, an implementation step that exits without changing project files is marked failed, and its reason appears in the output console.
+
+The run console displays OpenCode tool errors as they happen. The bridge automatically retries each failed task at most once with \`nebius/openai/gpt-oss-120b\` and supplies the previous failure details. Set \`serve --recovery-model PROVIDER/MODEL\` to override it or \`--recovery-model off\` to disable it. If the automatic retry fails, use **Fix with another model** to choose a different model.
+
+```sh
+go build -o bin/opencode-router .
+./bin/opencode-router serve --dir /path/to/workspace
+```
+
+Enter `http://127.0.0.1:8765` and the access token printed by the bridge in the companion's connection settings. The bridge issues a new token each time it starts. The iOS Simulator runs on the Mac and can use this loopback URL. A physical iPhone's loopback address belongs to the phone itself.
+
+Run `opencode-router serve --help` for options. Use `--via codex` or `--via claude --native-model sonnet` to choose a native runner. Planning uses the local OpenCode model inventory by default and accepts the same `--providers`, `--opencode` and `--inventory` flags as the CLI. Runner authentication uses the Mac's existing CLI configuration.
+
+Companion trackers are stored under `opencode-router/companion` in the user's configuration directory (`~/Library/Application Support` on macOS), in one private directory per workspace. Run all continues after the initiating HTTP request ends. Stop the bridge with Ctrl+C to cancel the current run and save its task state.
+
+The companion sends `Authorization: Bearer TOKEN` on every request. Plan IDs identify the selected plan in the client. A status row's `state` is `pending`, `in progress`, `done`, or `failed`. JSON errors include an `error` message.
+
+| Request | Response |
+| --- | --- |
+| `GET /v1/plans` | `200` with `workspace`, newest-first `plans` containing `id` and `objective`, and `active_plan_id` while a batch is running. |
+| `POST /v1/plans` | Send `{"brief":"Describe the work"}` with a brief of up to 64 KiB. Returns `201` with the saved plan's status and a `Location` header. |
+| `GET /v1/plans/{id}` | `200` with `id`, `objective`, and `status` containing counts and task rows with their waves. The response includes `active_plan_id` during a batch and `run_error` when the latest batch for this plan stopped with an error. |
+| `POST /v1/plans/{id}/run-all` | `202` with `active_plan_id`. Poll the plan's status URL until `active_plan_id` is absent. Returns `409` if a batch is active or the plan is already complete. |
+| `GET /v1/history` | `200` with saved plans, their source, and task status including attempts and execution times. |
+| `POST /v1/history/{id}/run-all` | `202` after starting a saved plan from History. |
+| `GET /v1/models` | `200` with OpenCode model IDs available for subtasks. |
+| `PATCH /v1/history/{id}/tasks/{task}/model` | Send `{"model":"provider/model"}` to change the assigned model for a pending or failed OpenCode task. |
+| `GET /v1/output` | `200` with the latest run's plan ID, active state, and up to 24 KiB of output. |
+
+### Design and publish a site with Open Design
+
+Start the [Open Design desktop app](https://github.com/nexu-io/open-design). The router discovers the stable macOS desktop daemon and uses Open Design's configured local agent. For other setups, pass `--daemon-url` or set `OD_DAEMON_URL` to a loopback URL. The default standalone address is `http://127.0.0.1:7456`.
+
+```sh
+./bin/opencode-router site status
+./bin/opencode-router site design --name "Juniper Bakery" "Design a responsive bakery homepage"
+./bin/opencode-router site publish --provider cloudflare-pages PROJECT_ID
+```
+
+The design command creates an Open Design project and prints its ID and local preview URL. Override the app's agent and model with `site design --agent AGENT --model MODEL BRIEF`. To design and deploy in one step, use `site design --publish "Design a responsive bakery homepage"`. Set up Vercel or Cloudflare Pages in Open Design before publishing. The router uses the app's saved credentials and prints the preview deployment URL and status. Deployment sends the selected project files to the provider.
+
+In the interactive router, use `/site` to check the connection, `/site design BRIEF` to generate a site, `/site publish PROJECT_ID [PROVIDER]` to deploy an existing project, or `/site launch BRIEF` to do both.
 
 ### Codex, Claude, and additional OpenCode providers
 
@@ -65,9 +133,13 @@ A plan shows model assignments, dependency IDs, and what each step should hand b
 
 `task run` uses the saved model and wrapped prompt, requires completed dependencies, and records whether OpenCode finished successfully. A failed task can be retried. Use `task start ID` and `task done ID` for work performed elsewhere, or `task --note "Reason" fail ID` to record a failed or interrupted task. Add a handoff with `task --note "Findings for the next step" done ID`. Its dependent tasks receive the note when they run. The tracker is local and contains wrapped project prompts.
 
+`task run-all` runs unfinished tasks one at a time in wave order, skipping completed tasks. If a task fails or another task is already in progress, the batch stops. Run it again to retry the failed task and continue. The timeout applies to each task. To use a native runner for the whole plan, run `task --via codex run-all` or enter `/run-all codex`.
+
 ### Answer planning questions
 
-`plan` suggests optional follow-up questions when scope, validation, compatibility, or a performance target could use clarification. Include answers when generating a plan with `--answer 'scope=Checkout only'`, or update a tracked plan with:
+Follow-up questions are off by default. Use `plan --questions` or `/questions on` to get suggestions. With AI review enabled, the model suggests questions specific to the request. Local planning uses built-in prompts. Use `/questions off` to turn suggestions back off in the current session. You can run ready tasks with questions still open.
+
+Include a clarification directly with `plan --answer 'scope=Checkout only'`, or answer a question on a saved plan with:
 
 ```sh
 ./bin/opencode-router answer compatibility "Keep the existing public HTTP API."
